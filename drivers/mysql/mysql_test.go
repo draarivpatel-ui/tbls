@@ -415,6 +415,54 @@ func TestFunctionComment(t *testing.T) {
 	}
 }
 
+func TestFunctionsOnlyCurrentDatabase(t *testing.T) {
+	const externalDatabase = "tbls_functions_external"
+	drop := fmt.Sprintf("DROP DATABASE IF EXISTS %s", externalDatabase)
+	if _, err := db.Exec(drop); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := db.Exec(drop); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, q := range []string{
+		fmt.Sprintf("CREATE DATABASE %s", externalDatabase),
+		fmt.Sprintf("CREATE FUNCTION %s.tbls_external_function() RETURNS int DETERMINISTIC RETURN 1", externalDatabase),
+		fmt.Sprintf("CREATE PROCEDURE %s.tbls_external_procedure() BEGIN SELECT 1; END", externalDatabase),
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	sc := &schema.Schema{Name: "testdb"}
+	driver, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := driver.Analyze(sc); err != nil {
+		t.Fatal(err)
+	}
+
+	got := []string{}
+	foundCurrent := false
+	for _, f := range sc.Functions {
+		if f.Name == "tbls_external_function" || f.Name == "tbls_external_procedure" {
+			got = append(got, f.Name)
+		}
+		if f.Name == "GetAllComments" {
+			foundCurrent = true
+		}
+	}
+	if diff := cmp.Diff([]string{}, got); diff != "" {
+		t.Errorf("external database routines (-want +got):\n%s", diff)
+	}
+	if !foundCurrent {
+		t.Error("GetAllComments from testdb not found")
+	}
+}
+
 func TestFunctionArgumentsOrder(t *testing.T) {
 	// The wrong concatenation order only shows up for some routines, so create enough of them
 	const n = 30

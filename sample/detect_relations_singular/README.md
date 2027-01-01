@@ -22,13 +22,6 @@ Sample database document.
 | [user](user.md) | 6 | User table | BASE TABLE |  |
 | [user_option](user_option.md) | 4 | User option table | BASE TABLE |  |
 
-## Stored procedures and functions
-
-| Name | ReturnType | Arguments | Type | Comment |
-| ---- | ------- | ------- | ---- | ------- |
-| CustomerLevel | varchar | credit decimal | FUNCTION | Determines customer tier (PLATINUM, GOLD, SILVER) based on the credit amount |
-| GetAllComments |  |  | PROCEDURE | Retrieves all rows from the comments table |
-
 ## Relations
 
 ![er](schema.svg)
