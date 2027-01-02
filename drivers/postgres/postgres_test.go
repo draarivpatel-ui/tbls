@@ -68,13 +68,16 @@ func TestAnalyzeExpressionIndexes(t *testing.T) {
 			email text,
 			lower text,
 			"Quoted Name" text,
-			tenant_id int
+			tenant_id int,
+			old_name text
 		);
 		CREATE INDEX tbls_expr_expr_only_idx ON tbls_expr_indexes (lower(email));
 		CREATE INDEX tbls_expr_mixed_idx ON tbls_expr_indexes (id, lower(email), "Quoted Name");
 		CREATE INDEX tbls_expr_include_idx ON tbls_expr_indexes (lower(email)) INCLUDE (email, "Quoted Name") WHERE tenant_id IS NOT NULL;
 		CREATE INDEX tbls_expr_real_lower_idx ON tbls_expr_indexes (lower);
 		CREATE UNIQUE INDEX tbls_expr_unique_idx ON tbls_expr_indexes (lower, id);
+		CREATE INDEX tbls_expr_renamed_idx ON tbls_expr_indexes (old_name);
+		ALTER TABLE tbls_expr_indexes RENAME COLUMN old_name TO renamed_name;
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -101,6 +104,7 @@ func TestAnalyzeExpressionIndexes(t *testing.T) {
 		{"tbls_expr_include_idx", []string{"email", "Quoted Name"}},
 		{"tbls_expr_real_lower_idx", []string{"lower"}},
 		{"tbls_expr_unique_idx", []string{"lower", "id"}},
+		{"tbls_expr_renamed_idx", []string{"renamed_name"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.indexName, func(t *testing.T) {
