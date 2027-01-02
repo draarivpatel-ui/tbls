@@ -625,7 +625,7 @@ ORDER BY t.table_name, c.constraint_name
 		}
 	}
 
-	functions, err := m.getFunctions()
+	functions, err := m.getFunctions(s.Name)
 	if err != nil {
 		return err
 	}
@@ -705,13 +705,13 @@ FROM information_schema.routines r
 LEFT JOIN information_schema.parameters p
 	 ON p.specific_schema = r.routine_schema
 	 AND p.specific_name = r.specific_name
-WHERE r.routine_schema NOT IN ('sys', 'information_schema', 'mysql', 'performance_schema')
+WHERE r.routine_schema = ?
 GROUP BY r.routine_schema, r.routine_name, r.routine_type, r.data_type, r.routine_definition, r.routine_comment
 ORDER BY r.routine_schema, r.routine_name, r.routine_type`
 
-func (m *Mysql) getFunctions() ([]*schema.Function, error) {
+func (m *Mysql) getFunctions(schemaName string) ([]*schema.Function, error) {
 	functions := []*schema.Function{}
-	functionsResult, err := m.db.Query(queryFunctions)
+	functionsResult, err := m.db.Query(queryFunctions, schemaName)
 	if err != nil {
 		return nil, errors.WithStack(err)
 	}
