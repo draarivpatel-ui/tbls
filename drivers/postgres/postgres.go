@@ -715,11 +715,12 @@ ORDER BY idx.indexrelid`
 SELECT
   cls.relname AS indexname,
   pg_get_indexdef(idx.indexrelid) AS indexdef,
-  ARRAY_AGG(attr.attname ORDER BY attr.attnum ASC),
+  ARRAY_AGG(attr.attname ORDER BY keyatt.ord ASC),
   descr.description AS comment
 FROM pg_index AS idx
 INNER JOIN pg_class AS cls ON idx.indexrelid = cls.oid
-INNER JOIN pg_attribute AS attr ON idx.indexrelid = attr.attrelid
+CROSS JOIN LATERAL unnest(idx.indkey) WITH ORDINALITY AS keyatt(attnum, ord)
+LEFT JOIN pg_attribute AS attr ON idx.indrelid = attr.attrelid AND attr.attnum = keyatt.attnum
 LEFT JOIN pg_description AS descr ON idx.indexrelid = descr.objoid
 WHERE idx.indrelid = $1::oid
 GROUP BY cls.relname, idx.indexrelid, descr.description

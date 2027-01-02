@@ -58,6 +58,63 @@ func TestExtraDef(t *testing.T) {
 	}
 }
 
+func TestAnalyzeExpressionIndexes(t *testing.T) {
+	if _, err := db.Exec(`DROP TABLE IF EXISTS tbls_expr_indexes`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		CREATE TABLE tbls_expr_indexes (
+			id int,
+			email text,
+			lower text,
+			"Quoted Name" text,
+			tenant_id int
+		);
+		CREATE INDEX tbls_expr_expr_only_idx ON tbls_expr_indexes (lower(email));
+		CREATE INDEX tbls_expr_mixed_idx ON tbls_expr_indexes (id, lower(email), "Quoted Name");
+		CREATE INDEX tbls_expr_include_idx ON tbls_expr_indexes (lower(email)) INCLUDE (email, "Quoted Name") WHERE tenant_id IS NOT NULL;
+		CREATE INDEX tbls_expr_real_lower_idx ON tbls_expr_indexes (lower);
+		CREATE UNIQUE INDEX tbls_expr_unique_idx ON tbls_expr_indexes (lower, id);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := db.Exec(`DROP TABLE tbls_expr_indexes`); err != nil {
+			t.Error(err)
+		}
+	})
+
+	sc := &schema.Schema{Name: "testdb"}
+	if err := New(db).Analyze(sc); err != nil {
+		t.Fatal(err)
+	}
+	tbl, err := sc.FindTableByName("public.tbls_expr_indexes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		indexName string
+		want      []string
+	}{
+		{"tbls_expr_expr_only_idx", []string{}},
+		{"tbls_expr_mixed_idx", []string{"id", "Quoted Name"}},
+		{"tbls_expr_include_idx", []string{"email", "Quoted Name"}},
+		{"tbls_expr_real_lower_idx", []string{"lower"}},
+		{"tbls_expr_unique_idx", []string{"lower", "id"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.indexName, func(t *testing.T) {
+			idx, err := tbl.FindIndexByName(tt.indexName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(tt.want, idx.Columns); diff != "" {
+				t.Errorf("columns mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestInfo(t *testing.T) {
 	driver := New(db)
 	d, err := driver.Info()
